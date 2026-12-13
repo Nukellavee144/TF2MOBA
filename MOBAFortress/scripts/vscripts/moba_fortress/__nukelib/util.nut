@@ -2,9 +2,10 @@ IncludeScript("moba_fortress/__nukelib/netprops.nut");
 IncludeScript("moba_fortress/__nukelib/constants.nut");
 IncludeScript("moba_fortress/__nukelib/player.nut");
 
-::IsValidEnemyTarget <- function (victim)
+// me = the bot/tower doing the targeting (its team is used to skip allies)
+::IsValidEnemyTarget <- function (victim, me = null)
 {
-    if (victim == null)
+    if (victim == null || !victim.IsValid())
         return false
 
     if (!IsMinion(victim) && !IsTower(victim) && !IsBuilding(victim) && !victim.IsPlayer()) //Skip anything that isn't a player, base_boss, or building
@@ -13,7 +14,10 @@ IncludeScript("moba_fortress/__nukelib/player.nut");
     if (victim.GetTeam() == 1) //Skip Spectators
         return false
 
-    if (victim.GetTeam() == me.GetTeam()) //Will not attack my own team
+    if (me != null && victim.GetTeam() == me.GetTeam()) //Will not attack my own team
+        return false
+
+    if (!IsTargetAlive(victim))
         return false
 
     if(victim.IsPlayer())
@@ -24,7 +28,7 @@ IncludeScript("moba_fortress/__nukelib/player.nut");
       if (IsPlayerStealthed(victim)) //Or a stealthed player
         return false
 
-      if (victim.InCond(TF_COND_DISGUISED) && victim.GetDisguiseTeam() == me.GetTeam()) //Skip players disguised as my own team. I'm stoopid
+      if (me != null && victim.InCond(TF_COND_DISGUISED) && victim.GetDisguiseTeam() == me.GetTeam()) //Skip players disguised as my own team. I'm stoopid
         return false
     }
 
@@ -52,17 +56,35 @@ IncludeScript("moba_fortress/__nukelib/player.nut");
     return (ent.GetClassname() == "obj_teleporter")
 }
 
+// Matches every minion name currently in use ("minion_*", "minionbot_*")
 ::IsMinion <- function (ent)
 {
-    return startswith(ent, "minion_")
+    return startswith(ent.GetName(), "minion")
 }
 
 ::IsTower <- function (ent)
 {
-    return startswith(ent, "tower_")
+    return startswith(ent.GetName(), "tower_")
 }
 
-function GetTargetPriority(currentTarget, testTarget)
+// Works for players, base_boss minions/towers and buildings
+::IsTargetAlive <- function (ent)
+{
+    if (ent == null || !ent.IsValid())
+        return false
+    if (ent.IsPlayer())
+        return NetProps.GetPropInt(ent, "m_lifeState") == 0
+    return ent.GetHealth() > 0
+}
+
+::IsPlayerStealthed <- function (player)
+{
+    return player.IsStealthed() && !player.InCond(TF_COND_STEALTHED_BLINK)
+        && !player.InCond(TF_COND_BURNING) && !player.InCond(TF_COND_URINE)
+        && !player.InCond(TF_COND_MAD_MILK) && !player.InCond(TF_COND_BLEEDING)
+}
+
+::GetTargetPriority <- function(currentTarget, testTarget)
 {
     local tests = [     //Earlier on this list = Higher Priority
         @(e) IsTower(e),

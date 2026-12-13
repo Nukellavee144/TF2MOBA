@@ -4,15 +4,13 @@ CheckForBackstabsThink <- function()
 {
     self.GetScriptScope().CanBackstabBot = false
 
-    if (self.GetActiveWeapon().GetClassname() != "tf_weapon_knife") return
+    local active = self.GetActiveWeapon()
+    if (active == null || active.GetClassname() != "tf_weapon_knife") return 0.1
 
-    printl("Checking for Backstab")
-    local enthit = SwingTrace(self)
-    ClientPrint(GetListenServerHost(), 3, "" + Time()+ "" + enthit)
+    local ent = SwingTrace(self)
+    if (!ent || !IsMinion(ent)) return 0.1
 
-    if (!enthit) return
-
-    local victimView = ent.GetAngles()
+    local victimView = ent.GetAbsAngles().Forward()
     victimView.z = 0
     victimView.Norm()
 
@@ -52,11 +50,10 @@ function OnGameEvent_post_inventory_application(params)
 {
     local player = GetPlayerFromUserID(params.userid)
 
-    NetProps.SetPropString(player, "m_iszScriptThinkFunction", "") //Reset players think
+    if (player == null) return
 
     if (NetProps.GetPropInt(player, "m_PlayerClass.m_iClass") == 8) //SPY
     {
-        printl("Attaching to Spy")
         player.ValidateScriptScope()
         player.GetScriptScope().CheckForBackstabsThink <- CheckForBackstabsThink //Put the function inside of the Spy
         player.GetScriptScope().CanBackstabBot <- false //Create a variable to keep track of if we can backstab a bot

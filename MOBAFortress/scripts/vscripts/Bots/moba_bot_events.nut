@@ -88,7 +88,8 @@ function OnScriptHook_OnTakeDamage(params)
 
 	else if (params.weapon != null && params.weapon.GetClassname() == "tf_weapon_knife")
 	{
-		if (!inflictor.GetScriptScope().CanBackstabBot) return //If the Spy detected we could backstab the bot, apply backstab stuff
+		local spyScope = (inflictor != null) ? inflictor.GetScriptScope() : null
+		if (spyScope == null || !("CanBackstabBot" in spyScope) || !spyScope.CanBackstabBot) return //Only if the Spy's think saw a valid backstab
 
 		//Play Backstab animation
 		local viewModel = NetProps.GetPropEntity(inflictor, "m_hViewModel")
@@ -104,7 +105,6 @@ function OnScriptHook_OnTakeDamage(params)
 	else if (params.weapon != null && params.weapon.GetClassname() == "tf_weapon_sniperrifle")
 	{
 		local lastHitPart = NetProps.GetPropInt(victim, "m_LastHitGroup");
-		printl(lastHitPart)
 
 		if (lastHitPart == Constants.EHitGroup.HITGROUP_HEAD)
 		{

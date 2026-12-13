@@ -1,53 +1,102 @@
+// Target selection for MOBA bots.
+// "playerTarget" can be any valid enemy: player, minion, tower or building.
+
+BOT_VISION_RANGE <- 1500.0      // won't pick targets farther than this
+BOT_RETARGET_RANGE <- 400.0     // if our path to the target is long, switch to something this close
+
 function LookForTarget()
 {
-    //If we do not have a target or our target isn't alive or we have no path to our target, find a new target
-    if (!playerTarget || !playerTarget.IsAlive() || pathFailed)
+    //If we do not have a target, it's dead/invalid, or we have no path to it, find a new one
+    if (!IsValidEnemyTarget(playerTarget, self) || pathFailed)
     {
-        SetNewTarget(PickTarget());
+        SetNewTarget(PickTarget(BOT_VISION_RANGE));
         return;
     }
+
+    //Our current target is far away by path; prefer something nearby if there is one
     if (pathDistance > 800)
     {
-        local potentialTargets = GetAlivePlayersInRange(self.GetCenter(), 400);
-        local len = potentialTargets.len();
-        if (len > 0)
-            SetNewTarget(potentialTargets[RandomInt(0, len - 1)]);
-        else
-            SetNewTarget(PickTarget());
+        local nearby = PickTarget(BOT_RETARGET_RANGE);
+        if (nearby)
+            SetNewTarget(nearby);
     }
 }
 
 function SetNewTarget(target)
 {
-    local lastTarget = playerTarget;
-    playerTarget = IsValidPlayer(target) ? target : null;
-    if (playerTarget && lastTarget != playerTarget && Time() > spottedVOCooldown[playerTarget.entindex()])
+    playerTarget = IsValidEnemyTarget(target, self) ? target : null;
+    if (playerTarget)
+        targetOrigin = playerTarget.GetOrigin();
+}
+
+// Every enemy entity a bot could attack
+function GetEnemyCandidates()
+{
+    local list = [];
+    foreach (player in GetAlivePlayers())
+        list.push(player);
+    for (local ent; ent = Entities.FindByName(ent, "minion*");)
+        list.push(ent);
+    for (local ent; ent = Entities.FindByName(ent, "tower_*");)
+        list.push(ent);
+    for (local ent; ent = Entities.FindByClassname(ent, "obj_*");)
+        list.push(ent);
+    return list;
+}
+
+// Highest-priority valid enemy within range (closest wins ties)
+function PickTarget(range)
+{
+    local myPos = self.GetCenter();
+    local best = null;
+    local bestDist = range;
+    foreach (ent in GetEnemyCandidates())
     {
-        spottedVOCooldown[playerTarget.entindex()] = Time() + 10;
-        //EmitSoundLP(target, krampus, "mvm/Krampus_Spotted_0"+RandomInt(1,6)+".mp3");
+        if (ent == self || !IsValidEnemyTarget(ent, self))
+            continue;
+        local dist = (ent.GetCenter() - myPos).Length();
+        if (dist > range)
+            continue;
+        if (best == null)
+        {
+            best = ent;
+            bestDist = dist;
+            continue;
+        }
+        local preferred = GetTargetPriority(best, ent);
+        if (preferred == ent && preferred != best)
+        {
+            best = ent;
+            bestDist = dist;
+        }
+        else if (dist < bestDist && GetTargetPriority(ent, best) == ent)
+        {
+            // Same priority class (neither beats the other) - take the closer one
+            best = ent;
+            bestDist = dist;
+        }
     }
+    return best;
 }
 
-function PickTarget()
+// Like PickTarget, but only targets we can actually see
+function PickTargetInSight(range)
 {
-    local players = [];
-    foreach (player in GetAlivePlayers())
-        if (inside(player.GetOrigin(), KRAMPUS_ARENA_MIN, KRAMPUS_ARENA_MAX))
-            players.push(player);
-    local len = players.len();
-    if (len == 0)
-        return null;
-    return players[RandomInt(0, len - 1)];
-}
-
-function PickTargetInSight(me)
-{
-    local players = [];
-    foreach (player in GetAlivePlayers())
-        if (TraceLine(me.EyePosition(), player.GetCenter(), me) > 0.95)
-            players.push(player);
-    local len = players.len();
-    if (len == 0)
-        return PickTarget();
-    return players[RandomInt(0, len - 1)];
+    local eyes = self.EyePosition();
+    local best = null;
+    local bestDist = range;
+    foreach (ent in GetEnemyCandidates())
+    {
+        if (ent == self || !IsValidEnemyTarget(ent, self))
+            continue;
+        local dist = (ent.GetCenter() - eyes).Length();
+        if (dist > bestDist)
+            continue;
+        if (TraceLine(eyes, ent.GetCenter(), self) > 0.95)
+        {
+            best = ent;
+            bestDist = dist;
+        }
+    }
+    return best;
 }

@@ -1,10 +1,10 @@
-local precacheme  = Entities.FindByClassname(null, "player");
-precacheme.PrecacheSoundScript("MVM.SentryBusterIntro")
-precacheme.PrecacheSoundScript("MVM.SentryBusterLoop")
-precacheme.PrecacheSoundScript("MVM.SentryBusterSpin")
-precacheme.PrecacheSoundScript("MVM.SentryBusterExplode")
+// Global precache: works even when no player is on the server yet
+PrecacheScriptSound("MVM.SentryBusterIntro")
+PrecacheScriptSound("MVM.SentryBusterLoop")
+PrecacheScriptSound("MVM.SentryBusterSpin")
+PrecacheScriptSound("MVM.SentryBusterExplode")
 
-precacheme.PrecacheSoundScript("Robot.Greeting")
+PrecacheScriptSound("Robot.Greeting")
 
 PrecacheModel("models/bots/demo/bot_team_sentry_buster.mdl")
 

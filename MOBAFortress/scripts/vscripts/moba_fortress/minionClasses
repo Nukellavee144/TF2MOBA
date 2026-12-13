@@ -27,11 +27,11 @@ class loadOut
 
     RemoveAllWeapons(player)
     foreach (weapon in loadOut.weapon) {
-        GivePlayerWeapon(player, loadOut.weapon[0][0], loadOut.weapon[0][1])
+        GivePlayerWeapon(player, weapon[0], weapon[1])          // [class name, item ID]
     }
 
     foreach (attribute in loadOut.attributes) {
-        player.AddCustomAttribute(loadOut.attribute[0][0], loadOut.attribute[0][1], -1)        
+        player.AddCustomAttribute(attribute[0], attribute[1], -1)   // [name, value]
     }
 
     foreach (tag in loadOut.tags) {
@@ -65,7 +65,7 @@ ScoutTestClass <- class extends loadOut
     ]
 }
 
-::loadoutList = 
+::loadoutList <- 
 [
     ScoutTestClass
 ]

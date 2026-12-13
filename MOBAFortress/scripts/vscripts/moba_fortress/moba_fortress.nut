@@ -1,9 +1,10 @@
-ClearGameEventCallbacks();
-
 ::world <- Entities.FindByClassname(null,"worldspawn")
 
-local g_kill_pay = 10000
-local g_assist_pay = 50
+::g_kill_pay <- 10000   // TODO: test value - set the real kill reward
+::g_assist_pay <- 50
+
+// Matches TF_CLASS_* order (1 = Scout ... 9 = Engineer)
+::BOT_CLASS_NAMES <- ["SCOUT", "SNIPER", "SOLDIER", "DEMO", "MEDIC", "HEAVY", "PYRO", "SPY", "ENGINEER"]
 
 IncludeScript("moba_fortress/__nukelib/util.nut")
 IncludeScript("moba_fortress/config.nut")
@@ -25,19 +26,7 @@ ForceEnableUpgrades(2)
 
     //if (RandomInt(0, 2) == 0) self.AddBotTag("giant")
     local giantOrSmall = self.HasBotTag("giant") ? "GIANT_" : ""
-    local classNames =
-    [
-        "SCOUT"
-        "SNIPER"
-        "SOLDIER"
-        "DEMO"
-        "MEDIC"
-        "HEAVY"
-        "PYRO"
-        "SPY"
-        "ENGINEER"
-    ]
-    local className = classNames[self.GetPlayerClass() - 1]
+    local className = BOT_CLASS_NAMES[self.GetPlayerClass() - 1]
 
     local modelName = format("%s%s_MODEL", giantOrSmall, className)
     self.SetCustomModelWithClassAnimations(getroottable()[modelName])
@@ -47,16 +36,18 @@ ForceEnableUpgrades(2)
     //Add giant idle sound effects
     if (self.HasBotTag("giant"))
     {
-        local soundName = format("GIANT_%s_SOUND_LOOP", className)
-        if (soundName == "GIANT__SOUND_LOOP") return //If they don't have a loop sound, don't add a loop sound
-        EmitSoundEx({
-            sound_name = getroottable()[soundName],
-            channel = 4, //Body
-            volume = 0.4, // 0-1
-            entity = self,
-            speaker_entity = self,
-            flags = 1
-        })
+        local soundName = getroottable()[format("GIANT_%s_SOUND_LOOP", className)]
+        if (soundName != "") //Some giants have no loop sound
+        {
+            EmitSoundEx({
+                sound_name = soundName,
+                channel = 4, //Body
+                volume = 0.4, // 0-1
+                entity = self,
+                speaker_entity = self,
+                flags = 1
+            })
+        }
     }
 
     //Set Bot Player Name
@@ -90,82 +81,100 @@ ForceEnableUpgrades(2)
     // }
 }
 
-function OnGameEvent_player_spawn(params)
-{
-    local player = GetPlayerFromUserID(params.userid);
-    if (player == null) return
+// Event handlers live in their own table. Re-running this script replaces the table,
+// and the old one is dropped, so its handlers stop firing (no ClearGameEventCallbacks needed,
+// which would also wipe every other script's handlers).
+::MobaFortressEvents <- {
 
-    if (IsPlayerABot(player)) EntFireByHandle(player, "CallScriptFunction", "robotify", -1, null, null);
-}
-
-function OnGameEvent_player_death(params)
-{
-    local attacker  = GetPlayerFromUserID(params.attacker)
-    local assister  = GetPlayerFromUserID(params.assister)
-    local victim    = GetPlayerFromUserID(params.userid)
-
-    local weapon  = Entities.FindByClassname(null, "tf_dropped_weapon") //Remove dropped weapons on death.
-    if (weapon) weapon.Destroy()
-
-	if (IsPlayerABot(victim))
-	{
-		// Spawn fancy gibs instead of just disappearing
-		local gibs = SpawnEntityFromTable("prop_dynamic",
-		{
-			model = victim.GetModelName(),
-			origin = victim.GetOrigin(),
-			angles = victim.GetAbsAngles(),
-			skin = victim.GetSkin()
-            scale = victim.GetModelScale()
-		})
-		EntFireByHandle(gibs, "Break", null, 0, null, null)
-
-        StopGiantSoundLoop(victim)
-
-		victim.Kill()   // Hide the body
-	}
-
-    PayForKill(attacker, assister, victim)
-}
-
-function OnGameEvent_player_disconnect(params)
-{
-    local player = GetPlayerFromUserID(params.userid)
-
-    if (IsPlayerABot(player) && player.HasBotTag("giant")) StopGiantSoundLoop(player)
-}
-
-function OnGameEvent_npc_hurt(params)
-{
-	local ent = EntIndexToHScript(params.entindex);
-
-    //If the NPC hurt was a tower
-    if (HasTowerScript(ent))
+    OnGameEvent_player_spawn = function(params)
     {
-        // Check if the tower is about to die
-		if ((ent.GetHealth() - params.damageamount) <= 0)
-		{
-			// Run the tower's OnKilled function
-			ent.GetScriptScope().my_tower.OnKilled();
-		}
+        local player = GetPlayerFromUserID(params.userid)
+        if (player == null) return
+
+        if (IsPlayerABot(player)) EntFireByHandle(player, "CallScriptFunction", "robotify", -1, null, null)
+    }
+
+    OnGameEvent_player_death = function(params)
+    {
+        local victim    = GetPlayerFromUserID(params.userid)
+        local attacker  = GetPlayerFromUserID(params.attacker)
+        local assister  = GetPlayerFromUserID(params.assister)
+        if (victim == null) return
+
+        // Remove the weapon this player dropped (it spawns a moment after the death event)
+        EntFireByHandle(victim, "RunScriptCode", "RemoveDroppedWeaponsOf(self)", 0.0, null, null)
+
+        if (IsPlayerABot(victim))
+        {
+            // Spawn fancy gibs instead of a ragdoll
+            local gibs = SpawnEntityFromTable("prop_dynamic",
+            {
+                model      = victim.GetModelName(),
+                origin     = victim.GetOrigin(),
+                angles     = victim.GetAbsAngles(),
+                skin       = victim.GetSkin(),
+                modelscale = victim.GetModelScale(),
+            })
+            EntFireByHandle(gibs, "Break", null, 0, null, null)
+
+            StopGiantSoundLoop(victim)
+
+            // Hide the body by removing the ragdoll, never the player entity itself
+            EntFireByHandle(victim, "RunScriptCode", "HideRagdollOf(self)", 0.0, null, null)
+        }
+
+        PayForKill(attacker, assister, victim)
+    }
+
+    OnGameEvent_player_disconnect = function(params)
+    {
+        local player = GetPlayerFromUserID(params.userid)
+        if (player == null) return
+
+        if (IsPlayerABot(player) && player.HasBotTag("giant")) StopGiantSoundLoop(player)
+    }
+
+    OnGameEvent_npc_hurt = function(params)
+    {
+        local ent = EntIndexToHScript(params.entindex)
+        if (ent == null) return
+
+        //If the NPC hurt was a tower that's about to die
+        if (HasTowerScript(ent) && (ent.GetHealth() - params.damageamount) <= 0)
+            ent.GetScriptScope().my_tower.OnKilled() // OnKilled only runs once per tower
     }
 }
 
-__CollectGameEventCallbacks(this);
-__CollectEventCallbacks(this, "OnGameEvent_", "GameEventCallbacks", RegisterScriptGameEventListener);
+::HideRagdollOf <- function(player)
+{
+    if (player == null || !player.IsValid()) return
+    local ragdoll = NetProps.GetPropEntity(player, "m_hRagdoll")
+    if (ragdoll != null && ragdoll.IsValid()) ragdoll.Kill()
+}
 
-PayForKill <- function(attacker, assister, victim)
+::RemoveDroppedWeaponsOf <- function(player)
+{
+    if (player == null || !player.IsValid()) return
+    for (local weapon; weapon = Entities.FindByClassname(weapon, "tf_dropped_weapon");)
+    {
+        // Dropped weapons keep the dead player as their owner
+        if (weapon.GetOwner() == player || NetProps.GetPropEntity(weapon, "m_hOwnerEntity") == player)
+            weapon.Destroy()
+    }
+}
+
+::PayForKill <- function(attacker, assister, victim)
 {
     local debug = false
-    if (attacker == victim) return //Do not pay anyone if they died of suicide
+    if (attacker == null || attacker == victim) return //No pay for world kills or suicides
     if (IsPlayerABot(attacker)) return //Don't pay out for bot kills
 
     if (debug) printl("Paying player " + attacker + " $" + g_kill_pay)
-    if (attacker) attacker.AddCurrency(g_kill_pay)
+    attacker.AddCurrency(g_kill_pay)
 
-    if (assister && !IsPlayerABot(assister)) //Only pay humans
+    if (assister != null && !IsPlayerABot(assister)) //Only pay humans
     {
-        if(assister.GetPlayerClass() == 5) //Medics get full pay for assists
+        if (assister.GetPlayerClass() == TF_CLASS_MEDIC) //Medics get full pay for assists
         {
             if (debug) printl("Awarded ASSISTER with " + " $" + g_kill_pay)
             assister.AddCurrency(g_kill_pay)
@@ -178,33 +187,22 @@ PayForKill <- function(attacker, assister, victim)
     }
 }
 
-StopGiantSoundLoop <- function(bot)
+::StopGiantSoundLoop <- function(bot)
 {
     //Mute giant bot looping sounds
-    if (bot.HasBotTag("giant"))
-    {
-        local classNames =
-        [
-            "SCOUT"
-            "SNIPER"
-            "SOLDIER"
-            "DEMO"
-            "MEDIC"
-            "HEAVY"
-            "PYRO"
-            "SPY"
-            "ENGINEER"
-        ]
-        local className = classNames[bot.GetPlayerClass() - 1]
+    if (bot == null || !bot.IsValid() || !bot.HasBotTag("giant")) return
 
-        local soundName = format("GIANT_%s_SOUND_LOOP", className)
-        EmitSoundEx({
-            sound_name = getroottable()[soundName],
-            channel = 4, //Body
-            volume = 0.1, // 0-1
-            entity = bot,
-            speaker_entity = bot,
-            flags = 4
-        })
-    }
+    local soundName = getroottable()[format("GIANT_%s_SOUND_LOOP", BOT_CLASS_NAMES[bot.GetPlayerClass() - 1])]
+    if (soundName == "") return
+
+    EmitSoundEx({
+        sound_name = soundName,
+        channel = 4, //Body
+        volume = 0.1, // 0-1
+        entity = bot,
+        speaker_entity = bot,
+        flags = 4 // SND_STOP
+    })
 }
+
+__CollectGameEventCallbacks(::MobaFortressEvents)

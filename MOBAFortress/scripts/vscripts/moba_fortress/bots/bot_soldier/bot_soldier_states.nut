@@ -3,6 +3,7 @@ local me = self
 local SOLDIER_ANIM_SPAWN = "Stand_LOSER"
 local SOLDIER_ANIM_IDLE = "Stand_SECONDARY"
 local SOLDIER_ANIM_RUN = "Run_SECONDARY"
+local SOLDIER_ANIM_RATE = 1.0
 
 class State
 {
@@ -17,7 +18,17 @@ class State
     {
       Think();
     }
-    catch(e) { }
+    catch(e)
+    {
+      // Report each distinct error once per bot instead of hiding it
+      local errors = me.GetScriptScope().reportedErrors;
+      local key = name + ": " + e;
+      if (!(key in errors))
+      {
+        errors[key] <- true;
+        printl("[MOBA] " + me + " state '" + name + "' error: " + e);
+      }
+    }
     tick++;
     if (tick == 1000)
       tick = 0;
@@ -84,9 +95,9 @@ RunState <- class extends State
       if (me.GetScriptScope().needsNewPath && tick % 10 == 0)
       {
           if (playerTarget)
-              me.GetScriptScope().SetNewPath(targetOrigin);
+              me.GetScriptScope().SetNewPath(me.GetScriptScope().targetOrigin);
           else
-              me.GetScriptScope().SetState(PatrolState());
+              me.GetScriptScope().SetState(me.GetScriptScope().PatrolState());
       }
 
       //If we don't have a target to attack, go back to moving on our path
@@ -97,15 +108,15 @@ RunState <- class extends State
       local cycle = me.GetCycle();
       if (cycle < lastTickCycle || !runAnim)
       {
-          local distanceToTarget = (me.GetOrigin() - targetOrigin).Length();
+          local distanceToTarget = (me.GetOrigin() - me.GetScriptScope().targetOrigin).Length();
           if (distanceToTarget < 350)
           {
-              me.GetScriptScope().SetState(AttackState());
+              me.GetScriptScope().SetState(me.GetScriptScope().AttackState());
           }
           else if (distanceToTarget > 450 && Time() > me.GetScriptScope().lastThrowTime)
           {
               me.GetScriptScope().lastThrowTime = Time() + RandomFloat(2.5, 5);
-              me.GetScriptScope().SetState(ThrowState());
+              me.GetScriptScope().SetState(me.GetScriptScope().ThrowState());
           }
       }
       lastTickCycle = cycle;
@@ -127,9 +138,9 @@ DeathState <- class extends State
     })
   EntFireByHandle(gibs, "Break", null, 0, null, null);
 
-  local index = nextbots.find(me);
-  if (index != null);
-    nextbots.remove(index);
+    local index = nextbots.find(me);
+    if (index != null)
+      nextbots.remove(index);
     me.Kill();
   }
 

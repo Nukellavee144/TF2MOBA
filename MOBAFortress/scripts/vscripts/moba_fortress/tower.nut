@@ -22,8 +22,7 @@ class Tower
         if (isJungle) SetEntityColor(towerEnt, 55, 255, 35, 255)
 
         //Set bounds, and therefore, hitboxes
-        DoEntFire("!self", "AddOutput", "maxs 85 85 190", 0, null, towerEnt)
-        DoEntFire("!self", "AddOutput", "mins -85 -85 0", 0, null, towerEnt)
+        towerEnt.SetSize(Vector(-85, -85, 0), Vector(85, 85, 190))
 
         //Clear money map-wide on death.
         EntityOutputs.AddOutput(towerEnt, "OnKilled", "item_currencypack*", "Kill", null, 0.0, -1)
@@ -31,6 +30,9 @@ class Tower
 
 	function OnKilled()
 	{
+        if (destroyed) return //Several hits in one tick can all report the killing blow
+        destroyed = true
+
         //DispatchParticleEffect("cinefx_goldrush", towerEnt.GetOrigin(), towerEnt.GetAngles())
         DispatchParticleEffect("fireSmokeExplosion", towerEnt.GetOrigin(), towerEnt.GetAngles())
 		DispatchParticleEffect("mvm_tank_destroy", towerEnt.GetOrigin(), towerEnt.GetAngles())
@@ -42,6 +44,7 @@ class Tower
 	}
 
     towerEnt = null
+    destroyed = false
 }
 
 
@@ -50,7 +53,8 @@ class Tower
 {
     if (ent.GetName().find("tower_") == null) return false
 	// Return true if this entity has the my_bot script scope
-	return (ent.GetScriptScope() != null && ent.GetScriptScope().my_tower != null);
+	local scope = ent.GetScriptScope()
+	return (scope != null && ("my_tower" in scope) && scope.my_tower != null);
 }
 
 //Attach this script to each tower on the map

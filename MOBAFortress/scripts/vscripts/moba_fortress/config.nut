@@ -57,6 +57,6 @@ world.PrecacheSoundScript("MVM.GiantHeavyStep")
 ::GIANT_SPY_SOUND_LOOP <- ""
 
 //Towers
-world.PrecacheSoundScript("misc/rd_robot_explosion01.wav")
+PrecacheSound("misc/rd_robot_explosion01.wav")
 
 ::TOWER_EXPLOSION_SOUND <- "misc/rd_robot_explosion01.wav"

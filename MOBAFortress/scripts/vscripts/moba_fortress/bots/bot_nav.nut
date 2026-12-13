@@ -8,7 +8,7 @@ isCloseToTarget <- false;
 
 function MoveByCurrentPath(speed = 321)
 {
-    if (!isCloseToTarget && (pathLen == 0 || pathNum > pathLen))
+    if (!isCloseToTarget && (pathLen == 0 || pathNum >= pathLen))
         return;
 
     local targetPos = isCloseToTarget && playerTarget ? targetOrigin : currentPath[pathNum];
@@ -19,7 +19,6 @@ function MoveByCurrentPath(speed = 321)
         pathLen = 0;
         needsNewPath = true;
     }
-    elel
 
     //If we aren't close to our target, move to it
     if (!isCloseToTarget || dist > 125)
