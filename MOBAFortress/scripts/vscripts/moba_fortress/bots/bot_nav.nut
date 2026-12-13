@@ -27,14 +27,71 @@ function MoveByCurrentPath(speed = 321)
         self.GetLocomotionInterface().Approach(targetPos, 1.0)
     }
 
-    //Face our target
+    FaceTowards(targetPos);
+}
+
+// Smoothly turn to face a position
+function FaceTowards(pos)
+{
     local forward = self.GetForwardVector();
-    local targetVector = targetPos - self.GetOrigin();
+    local targetVector = pos - self.GetOrigin();
     targetVector.Norm();
     local deltaVector = targetVector - forward;
     deltaVector.z = 0;
-    local newForward = forward + deltaVector * 0.1;
-    self.SetForwardVector(newForward);
+    self.SetForwardVector(forward + deltaVector * 0.1);
+}
+
+// ---------------- Lane following ----------------
+// Cheap on purpose: minions walk straight lines between the lane's path_tracks
+// (no navmesh query), so place path_tracks along walkable lines.
+LANE_NODE_REACHED <- 80.0;
+
+function GetNextPathNode(node)
+{
+    local next = null;
+    try { next = NetProps.GetPropEntity(node, "m_pnext"); } catch (e) {}
+    if (next == null || !next.IsValid())
+    {
+        local targetName = "";
+        try { targetName = NetProps.GetPropString(node, "m_target"); } catch (e) {}
+        if (targetName != null && targetName != "")
+            next = Entities.FindByName(null, targetName);
+    }
+    return (next == node) ? null : next;
+}
+
+// Walks toward the current lane node. Returns false when standing still
+// (end of the lane). Jungle minions have no lane and walk back to their camp instead.
+function MoveAlongLane(speed = 300)
+{
+    if (lanePath == null)
+        return WalkTo(homePos, speed, 64.0);
+
+    if (laneNode == null || !laneNode.IsValid())
+        return false;
+
+    local pos = laneNode.GetOrigin();
+    if ((pos - self.GetOrigin()).Length2D() < LANE_NODE_REACHED)
+    {
+        laneNode = GetNextPathNode(laneNode);
+        if (laneNode == null)
+            return false;
+        pos = laneNode.GetOrigin();
+    }
+
+    return WalkTo(pos, speed, 0.0);
+}
+
+// Straight-line walk. Returns false once within stopDist.
+function WalkTo(pos, speed, stopDist)
+{
+    if (stopDist > 0.0 && (pos - self.GetOrigin()).Length2D() < stopDist)
+        return false;
+    local loco = self.GetLocomotionInterface();
+    loco.SetDesiredSpeed(speed);
+    loco.Approach(pos, 1.0);
+    FaceTowards(pos);
+    return true;
 }
 
 function SetStraightPath(endPos)

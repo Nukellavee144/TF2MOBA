@@ -3,9 +3,25 @@
 
 BOT_VISION_RANGE <- 1500.0      // won't pick targets farther than this
 BOT_RETARGET_RANGE <- 400.0     // if our path to the target is long, switch to something this close
+BOT_LOSE_RANGE <- 1800.0        // drop a target that gets this far away
 
 function LookForTarget()
 {
+    //Jungle minions only fight whoever attacked them, and only near their camp
+    if (self.GetTeam() == TF_TEAM_NEU)
+    {
+        local keep = IsValidEnemyTarget(aggroTarget, self)
+            && (aggroTarget.GetOrigin() - homePos).Length() < JUNGLE_LEASH_RANGE;
+        if (!keep)
+            aggroTarget = null;
+        SetNewTarget(aggroTarget);   // no target -> PatrolState walks it back to camp
+        return;
+    }
+
+    //Too far away now; let it go
+    if (playerTarget && playerTarget.IsValid() && (playerTarget.GetOrigin() - self.GetOrigin()).Length() > BOT_LOSE_RANGE)
+        playerTarget = null;
+
     //If we do not have a target, it's dead/invalid, or we have no path to it, find a new one
     if (!IsValidEnemyTarget(playerTarget, self) || pathFailed)
     {
@@ -53,6 +69,8 @@ function PickTarget(range)
     foreach (ent in GetEnemyCandidates())
     {
         if (ent == self || !IsValidEnemyTarget(ent, self))
+            continue;
+        if (ent.GetTeam() == TF_TEAM_NEU)   // lane minions leave the jungle alone
             continue;
         local dist = (ent.GetCenter() - myPos).Length();
         if (dist > range)

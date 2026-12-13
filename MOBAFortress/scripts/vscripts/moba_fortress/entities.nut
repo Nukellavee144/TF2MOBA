@@ -10,7 +10,7 @@
 ::blu_minion_startingpaths <- [];
 ::neutral_minion_startingpaths <- [];
 
-GetAllMinionSpawners <-function()
+::GetAllMinionSpawners <- function()
 {
   for (local spawns; spawns = Entities.FindByName(spawns, "minion_spawn*");)
   {
@@ -24,13 +24,15 @@ GetAllMinionSpawners <-function()
       neutral_minion_spawners.append(spawns)
   }
 
-  red_minion_spawners.sort()
-  blu_minion_spawners.sort()
-  neutral_minion_spawners.sort()
+  // Sort by name so lanes come out in a stable order
+  local byName = @(a, b) a.GetName() <=> b.GetName()
+  red_minion_spawners.sort(byName)
+  blu_minion_spawners.sort(byName)
+  neutral_minion_spawners.sort(byName)
 }
 
 
-GetAllMinionStartingPaths <- function()
+::GetAllMinionStartingPaths <- function()
 {
   for (local path; path = Entities.FindByName(path, "minion_path*");)
   {
@@ -45,15 +47,13 @@ GetAllMinionStartingPaths <- function()
       neutral_minion_startingpaths.append(path)
   }
 
-  red_minion_startingpaths.sort()
-  blu_minion_startingpaths.sort()
-  neutral_minion_startingpaths.sort()
+  local byName = @(a, b) a.GetName() <=> b.GetName()
+  red_minion_startingpaths.sort(byName)
+  blu_minion_startingpaths.sort(byName)
+  neutral_minion_startingpaths.sort(byName)
 }
 
-GetAllMinionSpawners()
-GetAllMinionStartingPaths()
-
-DebugDrawPathPairs <- function()
+::DebugDrawPathPairs <- function()
 {
     printl("Debugging paths")
 
@@ -84,7 +84,7 @@ DebugDrawPathPairs <- function()
     }
 }
 
-DebugDrawPathPairs()
+if (MOBA_DEBUG) DebugDrawPathPairs()
 
 //::tf_gamerules <- Entities.FindByClassname(null, "tf_gamerules");
 

@@ -11,6 +11,11 @@ playerTarget <- null
 targetOrigin <- Vector()   // last known position of playerTarget
 lastThrowTime <- 0.0
 moveTarget <- null
+lanePath <- null    // set by the minion director: first path_track of our lane
+laneNode <- null    // the path_track we're walking toward (keeps progress while we fight)
+moveSpeed <- 300.0
+homePos <- self.GetOrigin()
+aggroTarget <- null // jungle minions only fight whoever attacked them
 stuckTicks <- 0;
 targetTicks <- 0;
 
@@ -39,7 +44,10 @@ function SoldierThink()
       }
     }
 
-    DebugDrawText(self.GetCenter() + self.GetUpVector()*50, "State: " + state.name, false, FrameTime() * 2.0)
-    DebugDrawText(self.GetCenter() + self.GetUpVector()*70, "Target: " + self.GetScriptScope().playerTarget, false, FrameTime() * 2.0)
+    if (MOBA_DEBUG)
+    {
+        DebugDrawText(self.GetCenter() + self.GetUpVector()*50, "State: " + state.name, false, FrameTime() * 2.0)
+        DebugDrawText(self.GetCenter() + self.GetUpVector()*70, "Target: " + playerTarget, false, FrameTime() * 2.0)
+    }
     return -1
 }

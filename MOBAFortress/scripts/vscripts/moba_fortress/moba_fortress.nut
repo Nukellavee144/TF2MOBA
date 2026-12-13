@@ -138,10 +138,35 @@ ForceEnableUpgrades(2)
     {
         local ent = EntIndexToHScript(params.entindex)
         if (ent == null) return
+        local lethal = (ent.GetHealth() - params.damageamount) <= 0
 
         //If the NPC hurt was a tower that's about to die
-        if (HasTowerScript(ent) && (ent.GetHealth() - params.damageamount) <= 0)
-            ent.GetScriptScope().my_tower.OnKilled() // OnKilled only runs once per tower
+        if (HasTowerScript(ent))
+        {
+            if (lethal) ent.GetScriptScope().my_tower.OnKilled() // OnKilled only runs once per tower
+            return
+        }
+
+        if (IsMinion(ent))
+        {
+            local attacker = GetPlayerFromUserID(params.attacker_player)
+            if (lethal)
+            {
+                OnMinionKilled(ent, attacker) // gibs, gold for the last hit, cleanup
+                return
+            }
+            //Jungle minions fight back against whoever hit them
+            if (ent.GetTeam() == TF_TEAM_NEU && attacker != null)
+            {
+                local scope = ent.GetScriptScope()
+                if (scope != null) scope.aggroTarget <- attacker
+            }
+        }
+    }
+
+    OnGameEvent_teamplay_round_start = function(params)
+    {
+        StartMinionWaves()
     }
 }
 
@@ -206,3 +231,5 @@ ForceEnableUpgrades(2)
 }
 
 __CollectGameEventCallbacks(::MobaFortressEvents)
+
+StartMinionWaves()

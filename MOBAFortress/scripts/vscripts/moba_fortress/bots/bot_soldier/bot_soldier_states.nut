@@ -91,18 +91,16 @@ RunState <- class extends State
       if (playerTarget && tick % 100 == 0)
           me.GetScriptScope().needsNewPath = true;
 
-      //We we need a new path, check every 10 ticks, and if we do, draw a path to the target or our movement state
-      if (me.GetScriptScope().needsNewPath && tick % 10 == 0)
+      //If we don't have a target to attack, go back to walking our lane
+      if (!playerTarget)
       {
-          if (playerTarget)
-              me.GetScriptScope().SetNewPath(me.GetScriptScope().targetOrigin);
-          else
-              me.GetScriptScope().SetState(me.GetScriptScope().PatrolState());
+          me.GetScriptScope().SetState(me.GetScriptScope().PatrolState());
+          return;
       }
 
-      //If we don't have a target to attack, go back to moving on our path
-      if (!playerTarget)
-          return;
+      //If we need a new path, check every 10 ticks
+      if (me.GetScriptScope().needsNewPath && tick % 10 == 0)
+          me.GetScriptScope().SetNewPath(me.GetScriptScope().targetOrigin);
       me.GetScriptScope().MoveByCurrentPath();
 
       local cycle = me.GetCycle();
@@ -120,6 +118,40 @@ RunState <- class extends State
           }
       }
       lastTickCycle = cycle;
+    }
+}
+
+// Walk down our lane until something worth fighting shows up.
+// Jungle minions (no lane) just stand at their camp.
+PatrolState <- class extends State
+{
+    name = "patrol";
+    walking = false;
+
+    function Start()
+    {
+        walking = false;
+        me.ResetSequence(me.LookupSequence(SOLDIER_ANIM_IDLE));
+        me.SetPlaybackRate(SOLDIER_ANIM_RATE);
+    }
+
+    function Think()
+    {
+        local scope = me.GetScriptScope();
+        if (scope.playerTarget)
+        {
+            scope.needsNewPath = true;
+            scope.SetState(scope.RunState());
+            return;
+        }
+
+        local moving = scope.MoveAlongLane(scope.moveSpeed);
+        if (moving != walking)
+        {
+            walking = moving;
+            me.ResetSequence(me.LookupSequence(moving ? SOLDIER_ANIM_RUN : SOLDIER_ANIM_IDLE));
+            me.SetPlaybackRate(SOLDIER_ANIM_RATE);
+        }
     }
 }
 
