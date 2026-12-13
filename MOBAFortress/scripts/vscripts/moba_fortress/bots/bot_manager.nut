@@ -222,6 +222,10 @@ IncludeScript("moba_fortress/entities.nut")
 
     NetProps.SetPropInt(minion, "m_takedamage", 1)  // DAMAGE_EVENTS_ONLY: no further damage
 
+    // Parented props (like the soldier's shotgun) aren't removed with the minion
+    if (scope != null && ("weaponProp" in scope) && scope.weaponProp != null && scope.weaponProp.IsValid())
+        scope.weaponProp.Kill()
+
     // Gibs instead of a body
     local gibs = SpawnEntityFromTable("prop_dynamic",
     {

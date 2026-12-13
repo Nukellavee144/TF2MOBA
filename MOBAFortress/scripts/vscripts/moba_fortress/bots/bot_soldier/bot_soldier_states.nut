@@ -58,14 +58,12 @@ SpawnState <- class extends State
 RunState <- class extends State
 {
     runAnim = true;
-    lastTickCycle = 0; //For smoothly transitioning between animations.
     name = "run";
 
     function Start()
     {
         me.ResetSequence(me.LookupSequence(SOLDIER_ANIM_RUN));
         me.SetPlaybackRate(SOLDIER_ANIM_RATE);
-        lastTickCycle = me.GetCycle();
     }
 
     function Think()
@@ -91,9 +89,10 @@ RunState <- class extends State
       if (playerTarget && tick % 100 == 0)
           me.GetScriptScope().needsNewPath = true;
 
-      //If we don't have a target to attack, go back to walking our lane
-      if (!playerTarget)
+      //If we don't have a (living) target, go back to walking our lane
+      if (!IsValidEnemyTarget(playerTarget, me))
       {
+          me.GetScriptScope().playerTarget = null;
           me.GetScriptScope().SetState(me.GetScriptScope().PatrolState());
           return;
       }
@@ -103,21 +102,56 @@ RunState <- class extends State
           me.GetScriptScope().SetNewPath(me.GetScriptScope().targetOrigin);
       me.GetScriptScope().MoveByCurrentPath();
 
-      local cycle = me.GetCycle();
-      if (cycle < lastTickCycle || !runAnim)
-      {
-          local distanceToTarget = (me.GetOrigin() - me.GetScriptScope().targetOrigin).Length();
-          if (distanceToTarget < 350)
-          {
-              me.GetScriptScope().SetState(me.GetScriptScope().AttackState());
-          }
-          else if (distanceToTarget > 450 && Time() > me.GetScriptScope().lastThrowTime)
-          {
-              me.GetScriptScope().lastThrowTime = Time() + RandomFloat(2.5, 5);
-              me.GetScriptScope().SetState(me.GetScriptScope().ThrowState());
-          }
-      }
-      lastTickCycle = cycle;
+      //In range with a clear shot? Stop and shoot
+      if (tick % 10 == 0 && me.GetScriptScope().CanShoot(playerTarget))
+          me.GetScriptScope().SetState(me.GetScriptScope().AttackState());
+    }
+}
+
+// Stand still, face the target and fire the shotgun on a timer.
+// Goes back to chasing if the target leaves range or line of sight.
+AttackState <- class extends State
+{
+    name = "attack";
+
+    function Start()
+    {
+        me.ResetSequence(me.LookupSequence(SOLDIER_ANIM_IDLE));
+        me.SetPlaybackRate(SOLDIER_ANIM_RATE);
+        local scope = me.GetScriptScope();
+        local earliest = Time() + SOLDIER_FIRST_SHOT_DELAY;
+        if (scope.nextFire < earliest)
+            scope.nextFire = earliest;
+    }
+
+    function Think()
+    {
+        local scope = me.GetScriptScope();
+        local target = scope.playerTarget;
+
+        if (!IsValidEnemyTarget(target, me))
+        {
+            scope.playerTarget = null;
+            scope.SetState(scope.PatrolState());
+            return;
+        }
+
+        scope.FaceTowards(target.GetOrigin());
+
+        //Every few ticks make sure we can still shoot it; otherwise chase
+        if (tick % 10 == 0 && !scope.CanShoot(target))
+        {
+            scope.needsNewPath = true;
+            scope.SetState(scope.RunState());
+            return;
+        }
+
+        if (Time() >= scope.nextFire)
+        {
+            scope.FireShotgun(target);
+            scope.nextFire = Time() + SOLDIER_FIRE_DELAY
+                + RandomFloat(-SOLDIER_FIRE_DELAY_VARIANCE, SOLDIER_FIRE_DELAY_VARIANCE);
+        }
     }
 }
 

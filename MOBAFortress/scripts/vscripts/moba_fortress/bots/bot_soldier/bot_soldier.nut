@@ -2,6 +2,7 @@ reportedErrors <- {}; // used by State.ThinkInner to print each error once
 IncludeScript("moba_fortress/bots/bot_soldier/bot_soldier_states.nut");
 IncludeScript("moba_fortress/bots/bot_nav.nut");
 IncludeScript("moba_fortress/bots/bot_target.nut");
+IncludeScript("moba_fortress/bots/bot_soldier/bot_soldier_weapon.nut");
 
 self.KeyValueFromFloat("speed", 300);
 EntFireByHandle(self, "SetStepHeight", "1", -1, null, null);
@@ -9,7 +10,6 @@ SetPropVector(self, "m_vecViewOffset", Vector(0, 0, 70));
 
 playerTarget <- null
 targetOrigin <- Vector()   // last known position of playerTarget
-lastThrowTime <- 0.0
 moveTarget <- null
 lanePath <- null    // set by the minion director: first path_track of our lane
 laneNode <- null    // the path_track we're walking toward (keeps progress while we fight)

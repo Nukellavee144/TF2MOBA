@@ -60,3 +60,29 @@ world.PrecacheSoundScript("MVM.GiantHeavyStep")
 PrecacheSound("misc/rd_robot_explosion01.wav")
 
 ::TOWER_EXPLOSION_SOUND <- "misc/rd_robot_explosion01.wav"
+
+// ---------------- Soldier minion: shotgun ----------------
+::SOLDIER_WEAPON_MODEL        <- "models/weapons/c_models/c_shotgun/c_shotgun.mdl"
+::SOLDIER_EYE_HEIGHT          <- 64.0     // where shots come from (scaled with model scale)
+::SOLDIER_ATTACK_RANGE        <- 700.0    // stops and shoots inside this range (with line of sight)
+::SOLDIER_FIRE_DELAY          <- 2.0      // seconds between shots
+::SOLDIER_FIRE_DELAY_VARIANCE <- 0.1      // random +/- so a whole wave doesn't fire in sync
+::SOLDIER_FIRST_SHOT_DELAY    <- 0.4      // reaction time after stopping to attack
+::SOLDIER_PELLETS             <- 5
+::SOLDIER_PELLET_DAMAGE       <- 12.0     // per pellet at 512 units (150% point blank, 50% at 1024+)
+::SOLDIER_SPREAD              <- 0.1
+::SOLDIER_TRACERS_PER_SHOT    <- 1        // each tracer costs 2 short-lived entities; keep low with big waves
+
+::SOLDIER_SHOOT_SOUND         <- "Weapon_Shotgun.Single"
+::SOLDIER_MUZZLE_FLASH        <- "muzzle_shotgun"
+::SOLDIER_TRACER_RED          <- "bullet_pistol_tracer01_red"
+::SOLDIER_TRACER_BLU          <- "bullet_pistol_tracer01_blue"
+::BOT_IMPACT_PARTICLE         <- "rd_bot_impact_sparks2"   // when a robot/building gets hit
+::BOT_IMPACT_SOUND            <- "MVM_Robot.BulletImpact"
+::FLESH_IMPACT_SOUND          <- "Flesh.BulletImpact"
+
+PrecacheModel(SOLDIER_WEAPON_MODEL)
+foreach (snd in [SOLDIER_SHOOT_SOUND, BOT_IMPACT_SOUND, FLESH_IMPACT_SOUND])
+    PrecacheScriptSound(snd)
+foreach (fx in [SOLDIER_MUZZLE_FLASH, SOLDIER_TRACER_RED, SOLDIER_TRACER_BLU, BOT_IMPACT_PARTICLE])
+    PrecacheEntityFromTable({ classname = "info_particle_system", effect_name = fx })
